@@ -210,10 +210,17 @@ rows. A test fails if any other such function appears.
 
 Login and failed-login auditing need a tenant ID before a tenant context exists. This
 `SECURITY DEFINER` function, with a fixed `search_path`, returns only the ID for an exact
-slug. It was the first deliberate RLS exception; the two functions above are the others, and
-`test_only_the_id_lookups_are_security_definer` fails if a fourth appears. It allows slug probing; login returns the
-same error whether or not the tenant exists, and the function has no HTTP exposure of its
-own.
+slug. Invalid credentials receive the same response whether or not the tenant exists. The
+function is internal to the API.
+
+## `aegis_admit_login_attempt(source_key, account_key, source_limit, account_limit)`
+
+Login admission runs before authentication and has no trusted tenant context. The function returns
+one boolean and uses a fixed `search_path`. It owns the only runtime path to
+`login_attempt_buckets`, which stores hashed keys and counters for PostgreSQL-clock minutes.
+`aegis_app` may execute the function and has no direct table privileges. `PUBLIC` cannot execute
+the function. The database isolation tests check this boundary and allowlist the owner-privileged
+functions.
 
 ## Audit hash
 
