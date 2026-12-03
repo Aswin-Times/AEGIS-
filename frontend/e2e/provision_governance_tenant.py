@@ -5,13 +5,10 @@ with and without the grant, and a viewer. A tenant of their own keeps the demo t
 found. Usage: provision_governance_tenant.py <slug> <password>
 """
 
-import json
 import sys
-from pathlib import Path
 
 from aegis.provisioning import create_user, provision_tenant
-
-DEV = Path(__file__).resolve().parents[2] / "backend" / ".dev"
+from dev_database import dev_owner_url
 
 USERS = (
     ("admin", "admin"),
@@ -23,11 +20,7 @@ USERS = (
 
 
 def main(slug: str, password: str) -> None:
-    passwords = json.loads((DEV / "db-passwords.json").read_text(encoding="utf-8"))
-    port = (DEV / "pgdata" / "postmaster.pid").read_text(encoding="utf-8").splitlines()[3]
-    owner_url = (
-        f"postgresql+psycopg://aegis_owner:{passwords['owner']}@127.0.0.1:{port}/aegis"
-    )
+    owner_url = dev_owner_url()
     tenant_id = provision_tenant(owner_url, slug=slug, name="Synthetic Approval Organization")
     for name, role in USERS:
         create_user(
