@@ -11,7 +11,11 @@ export async function decideApproval(_: ActionState, form: FormData): Promise<Ac
     await api(`/approvals/${encodeURIComponent(id)}/${decision}`, { method: "POST", body: {} });
   } catch (error) {
     if (error instanceof ApiError && error.status === 403) {
-      return { error: "Only a reviewer or administrator can decide approvals." };
+      return {
+        error: error.code === "FORBIDDEN"
+          ? "Only a reviewer or administrator can decide approvals."
+          : error.message,
+      };
     }
     if (error instanceof ApiError && error.status === 409) {
       revalidatePath("/approvals");
