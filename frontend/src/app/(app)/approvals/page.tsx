@@ -89,7 +89,9 @@ export default async function ApprovalsPage({
                 <Cell mono>{formatTime(approval.requested_at)}</Cell>
                 <Cell mono>{approval.tool}</Cell>
                 <Cell mono>
-                  <span className="block max-w-xs truncate">{JSON.stringify(approval.params)}</span>
+                  <span className="block max-w-xs truncate">
+                    {approval.params === null ? "Restricted" : JSON.stringify(approval.params)}
+                  </span>
                 </Cell>
                 <Cell>
                   <StatusBadge value={approval.status} />

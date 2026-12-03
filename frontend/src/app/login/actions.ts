@@ -18,6 +18,9 @@ export async function signIn(_: SignInState, form: FormData): Promise<SignInStat
       body: { tenant_slug: tenantSlug, email, password: String(form.get("password") ?? "") },
     });
   } catch (error) {
+    if (error instanceof ApiError && error.status === 429) {
+      return { error: "Too many sign-in attempts. Try again in a minute.", tenantSlug, email };
+    }
     if (error instanceof ApiError && error.status < 500) {
       return {
         error: "That sign-in did not work. Check the details and try again.",

@@ -1,5 +1,4 @@
 # Local development only. The credentials below are throwaway values for a local container.
-# This file has not been run yet: the machine it was written on has no Docker.
 services:
   db:
     image: postgres:16
@@ -26,6 +25,15 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - 'from pathlib import Path; from urllib.request import urlopen; assert Path(".dev/demo-credentials.json").is_file(); urlopen("http://127.0.0.1:8000/healthz", timeout=2).close()'
+      interval: 3s
+      timeout: 3s
+      retries: 30
 
   web:
     build:
@@ -35,7 +43,17 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:
-      - api
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - 'fetch("http://127.0.0.1:3000/login", {signal: AbortSignal.timeout(2000)}).then(response => { if (!response.ok) process.exitCode = 1; }).catch(() => { process.exitCode = 1; })'
+      interval: 3s
+      timeout: 3s
+      retries: 20
 
 volumes:
   aegis-db:

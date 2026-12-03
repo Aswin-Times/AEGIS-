@@ -101,7 +101,7 @@ export type Approval = {
   tool: string;
   action: string | null;
   resource_id: string | null;
-  params: Record<string, unknown>;
+  params: Record<string, unknown> | null;
   action_hash: string;
   status: string;
   requested_at: string;

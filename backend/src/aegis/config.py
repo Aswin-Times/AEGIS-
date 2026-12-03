@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -21,9 +21,14 @@ class Settings(BaseSettings):
     approval_ttl_seconds: int = 86_400
     max_body_bytes: int = 65_536
     failure_events_per_minute: int = 60
+    login_account_per_minute: int = Field(default=10, ge=1, le=1_000_000)
+    login_source_per_minute: int = Field(default=120, ge=1, le=1_000_000)
 
     correlation_worker_enabled: bool = True
     correlation_poll_seconds: float = 2.0
+
+    governance_worker_enabled: bool = True
+    governance_review_poll_seconds: float = 60.0
 
     # Optional. Investigations are complete without a provider.
     llm_provider: Literal["none", "anthropic"] = "none"

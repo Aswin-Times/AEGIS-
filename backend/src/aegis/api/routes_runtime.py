@@ -3,7 +3,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from sqlalchemy import func, select
 
 from aegis.api.dependencies import (
@@ -51,6 +51,7 @@ from aegis.errors import NotFound
 from aegis.gateway import service as gateway
 from aegis.incidents.state import ACTIVE_STATUSES
 from aegis.security.authentication import login
+from aegis.security.login_throttling import admit_login
 
 router = APIRouter()
 
@@ -59,7 +60,15 @@ router = APIRouter()
 
 
 @router.post("/auth/login", response_model=TokenOut)
-def auth_login(body: LoginIn, container: ContainerDep):
+def auth_login(body: LoginIn, request: Request, container: ContainerDep):
+    admit_login(
+        container.db,
+        source=request.client.host if request.client is not None else "unknown",
+        tenant_slug=body.tenant_slug,
+        email=body.email,
+        source_limit=container.settings.login_source_per_minute,
+        account_limit=container.settings.login_account_per_minute,
+    )
     token = login(
         container.db,
         container.tokens,
@@ -119,7 +128,9 @@ def approvals_list(
     offset: OffsetQuery = 0,
 ):
     with container.db.tenant_transaction(user.tenant_id) as session:
-        items, total = approvals.list_approvals(session, status=status, limit=limit, offset=offset)
+        items, total = approvals.list_approvals(
+            session, user, status=status, limit=limit, offset=offset,
+        )
     return Page[ApprovalOut](
         items=[ApprovalOut.model_validate(item) for item in items],
         total=total, limit=limit, offset=offset,
@@ -129,7 +140,7 @@ def approvals_list(
 @router.get("/approvals/{approval_id}", response_model=ApprovalOut)
 def approvals_get(approval_id: UUID, user: UserDep, container: ContainerDep):
     with container.db.tenant_transaction(user.tenant_id) as session:
-        return ApprovalOut.model_validate(approvals.get_approval(session, approval_id))
+        return ApprovalOut.model_validate(approvals.get_approval(session, approval_id, user))
 
 
 @router.post("/approvals/{approval_id}/approve", response_model=ApprovalOut)

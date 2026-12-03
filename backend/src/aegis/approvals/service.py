@@ -13,7 +13,8 @@ from aegis.audit.chain import append_event
 from aegis.db.models import ActionRequest, Approval
 from aegis.db.session import Database
 from aegis.errors import Conflict, NotFound
-from aegis.security.principals import UserPrincipal
+from aegis.governance.action_approvals import require_action_approver
+from aegis.security.principals import ADMIN, REVIEWER, UserPrincipal
 
 
 @dataclass(frozen=True)
@@ -25,7 +26,7 @@ class ApprovalView:
     tool: str
     action: str | None
     resource_id: UUID | None
-    params: dict[str, Any]
+    params: dict[str, Any] | None
     action_hash: str
     status: str
     requested_at: datetime
@@ -35,7 +36,8 @@ class ApprovalView:
     comment: str | None
 
 
-def _view(approval: Approval, request: ActionRequest) -> ApprovalView:
+def _view(approval: Approval, request: ActionRequest, user: UserPrincipal) -> ApprovalView:
+    can_read_params = user.role in (ADMIN, REVIEWER)
     return ApprovalView(
         id=approval.id,
         request_id=approval.request_id,
@@ -44,7 +46,7 @@ def _view(approval: Approval, request: ActionRequest) -> ApprovalView:
         tool=request.tool,
         action=request.action,
         resource_id=request.resource_id,
-        params=json.loads(request.params_canonical),
+        params=json.loads(request.params_canonical) if can_read_params else None,
         action_hash=approval.action_hash,
         status=approval.status,
         requested_at=approval.requested_at,
@@ -56,7 +58,7 @@ def _view(approval: Approval, request: ActionRequest) -> ApprovalView:
 
 
 def list_approvals(
-    session: Session, *, status: str | None, limit: int, offset: int
+    session: Session, user: UserPrincipal, *, status: str | None, limit: int, offset: int
 ) -> tuple[list[ApprovalView], int]:
     query = select(Approval, ActionRequest).join(
         ActionRequest, ActionRequest.id == Approval.request_id
@@ -68,14 +70,15 @@ def list_approvals(
     rows = session.execute(
         query.order_by(Approval.requested_at.desc()).limit(limit).offset(offset)
     ).all()
-    return [_view(*row) for row in rows], session.execute(count).scalar_one()
+    views = [_view(approval, request, user) for approval, request in rows]
+    return views, session.execute(count).scalar_one()
 
 
-def get_approval(session: Session, approval_id: UUID) -> ApprovalView:
+def get_approval(session: Session, approval_id: UUID, user: UserPrincipal) -> ApprovalView:
     approval = session.get(Approval, approval_id)
     if approval is None:
         raise NotFound()
-    return _view(approval, session.get(ActionRequest, approval.request_id))
+    return _view(approval, session.get(ActionRequest, approval.request_id), user)
 
 
 def decide(
@@ -103,6 +106,8 @@ def decide(
         now = clock()
         expired = now >= approval.expires_at
         status = "CANCELLED" if expired else target
+        if status == "APPROVED":
+            require_action_approver(session, user.id, approval.decision_id)
         approval.status = status
         approval.decided_by = user.id
         approval.decided_at = now
@@ -123,7 +128,7 @@ def decide(
                 **({"reason": "APPROVAL_EXPIRED"} if expired else {}),
             },
         )
-        view = _view(approval, session.get(ActionRequest, approval.request_id))
+        view = _view(approval, session.get(ActionRequest, approval.request_id), user)
 
     if expired:
         raise Conflict("This approval has expired.", code="APPROVAL_EXPIRED")

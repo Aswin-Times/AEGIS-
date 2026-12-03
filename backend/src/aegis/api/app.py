@@ -24,7 +24,7 @@ from aegis.config import Settings
 from aegis.correlation.store import RuleIntegrityError
 from aegis.correlation.worker import CorrelationWorker
 from aegis.db.session import Database
-from aegis.errors import AegisError, Forbidden, NotFound, ServiceUnavailable
+from aegis.errors import AegisError, Forbidden, LoginThrottled, NotFound, ServiceUnavailable
 from aegis.events.limiter import FailureLimiter
 from aegis.gateway.tools import ToolRegistry, default_registry
 from aegis.governance.approvals import (
@@ -34,6 +34,7 @@ from aegis.governance.approvals import (
 )
 from aegis.governance.policies import PolicyIntegrityError
 from aegis.governance.risk import MethodologyIntegrityError
+from aegis.governance.worker import GovernanceReviewWorker
 from aegis.llm.factory import build_llm_provider
 from aegis.logging_config import configure_logging
 from aegis.security.access_events import record_access_failure
@@ -99,7 +100,10 @@ def _register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AegisError)
     def handle_aegis_error(request: Request, error: AegisError):
         _record_failed_access(request, error)
-        return _error_response(request, error.status_code, error.code, error.message)
+        response = _error_response(request, error.status_code, error.code, error.message)
+        if isinstance(error, LoginThrottled):
+            response.headers["Retry-After"] = str(error.retry_after)
+        return response
 
     @app.exception_handler(RequestValidationError)
     async def handle_validation(request: Request, error: RequestValidationError):
@@ -194,15 +198,20 @@ def create_app(settings: Settings | None = None, *, tools: ToolRegistry | None =
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         assert_runtime_role_is_restricted(db)
-        worker = None
+        workers: list[CorrelationWorker | GovernanceReviewWorker] = []
+        # Read the clock through the container, so a test can move it.
         if settings.correlation_worker_enabled:
-            # Read the clock through the container, so a test can move it.
-            worker = CorrelationWorker(
+            workers.append(CorrelationWorker(
                 db, lambda: container.clock(), settings.correlation_poll_seconds
-            )
+            ))
+        if settings.governance_worker_enabled:
+            workers.append(GovernanceReviewWorker(
+                db, lambda: container.clock(), settings.governance_review_poll_seconds
+            ))
+        for worker in workers:
             worker.start()
         yield
-        if worker is not None:
+        for worker in workers:
             worker.stop()
         db.dispose()
 

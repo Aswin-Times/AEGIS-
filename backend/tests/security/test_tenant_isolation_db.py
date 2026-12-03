@@ -58,7 +58,7 @@ def test_every_non_system_table_is_accounted_for(attacker_sql):
               WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped)
         """
     ).fetchall()
-    assert [row[0] for row in rows] == ["alembic_version"]
+    assert sorted(row[0] for row in rows) == ["alembic_version", "login_attempt_buckets"]
 
 
 def test_runtime_role_privileges(attacker_sql):
@@ -290,6 +290,14 @@ EXPECTED_TABLE_PRIVILEGES = {
     "governance_decisions": {"SELECT", "INSERT"},
     "governance_decision_policy_versions": {"SELECT", "INSERT"},
     "governance_decision_evidence": {"SELECT", "INSERT"},
+    "governance_evidence": {"SELECT", "INSERT"},
+    "governance_evidence_controls": {"SELECT", "INSERT"},
+    "governance_evidence_verifications": {"SELECT", "INSERT"},
+    "governance_frameworks": {"SELECT", "INSERT"},
+    "governance_controls": {"SELECT", "INSERT"},
+    "governance_control_assessments": {"SELECT", "INSERT"},
+    "governance_control_assessment_evidence": {"SELECT", "INSERT"},
+    "governance_gateway_checks": {"SELECT", "INSERT"},
 }
 
 EXPECTED_COLUMN_UPDATES = {
@@ -360,8 +368,8 @@ def test_runtime_role_column_updates_are_exactly_as_documented(attacker_sql):
     assert actual == EXPECTED_COLUMN_UPDATES
 
 
-def test_only_the_id_lookups_are_security_definer(attacker_sql):
-    """Each exception to RLS is deliberate, returns IDs only, and is listed here."""
+def test_only_the_allowlisted_functions_are_security_definer(attacker_sql):
+    """Every owner-privileged function is deliberate and listed here."""
     rows = attacker_sql.execute(
         """
         SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
@@ -369,6 +377,29 @@ def test_only_the_id_lookups_are_security_definer(attacker_sql):
         """
     ).fetchall()
     assert sorted(row[0] for row in rows) == [
+        "aegis_admit_login_attempt",
         "aegis_resolve_tenant",
+        "aegis_tenants_with_due_governance_reviews",
         "aegis_tenants_with_pending_events",
     ]
+
+
+def test_login_buckets_are_private_and_admission_is_restricted(attacker_sql):
+    can_access_buckets, can_admit, public_can_admit, path = attacker_sql.execute(
+        """
+        SELECT has_table_privilege(
+                   'aegis_app', 'public.login_attempt_buckets',
+                   'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER'
+               ),
+               has_function_privilege('aegis_app', p.oid, 'EXECUTE'),
+               EXISTS (
+                   SELECT 1 FROM aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl
+                   WHERE acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
+               ),
+               p.proconfig
+        FROM pg_proc p
+        WHERE p.oid = 'public.aegis_admit_login_attempt(text, text, integer, integer)'::regprocedure
+        """
+    ).fetchone()
+    assert (can_access_buckets, can_admit, public_can_admit) == (False, True, False)
+    assert path == ["search_path=pg_catalog, pg_temp"]
