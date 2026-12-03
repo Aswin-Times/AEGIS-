@@ -212,7 +212,7 @@ class ApprovalOut(Out):
     tool: str
     action: str | None
     resource_id: UUID | None
-    params: dict[str, Any]
+    params: dict[str, Any] | None
     action_hash: str
     status: str
     requested_at: datetime

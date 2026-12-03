@@ -119,7 +119,9 @@ def approvals_list(
     offset: OffsetQuery = 0,
 ):
     with container.db.tenant_transaction(user.tenant_id) as session:
-        items, total = approvals.list_approvals(session, status=status, limit=limit, offset=offset)
+        items, total = approvals.list_approvals(
+            session, user, status=status, limit=limit, offset=offset,
+        )
     return Page[ApprovalOut](
         items=[ApprovalOut.model_validate(item) for item in items],
         total=total, limit=limit, offset=offset,
@@ -129,7 +131,7 @@ def approvals_list(
 @router.get("/approvals/{approval_id}", response_model=ApprovalOut)
 def approvals_get(approval_id: UUID, user: UserDep, container: ContainerDep):
     with container.db.tenant_transaction(user.tenant_id) as session:
-        return ApprovalOut.model_validate(approvals.get_approval(session, approval_id))
+        return ApprovalOut.model_validate(approvals.get_approval(session, approval_id, user))
 
 
 @router.post("/approvals/{approval_id}/approve", response_model=ApprovalOut)

@@ -22,7 +22,7 @@ a real deployment.
 | 11 | The real LLM provider has never been called | **New.** Tested only against a mock transport | Low |
 | 12 | No dashboard content security policy | **Open** | Low |
 | 13 | Action parameters, including message bodies, are kept indefinitely in `action_requests` and `simulated_outbox`. No data has a retention or deletion path | **Open.** Found in the Phase 2 audit | Medium |
-| 14 | Any role, including read-only viewers, can read full action parameters through the approval queue | **Open.** Found in the Phase 2 audit | Medium |
+| 14 | Read-only viewers could read full action parameters through the approval queue | **Closed.** Both approval read endpoints redact parameters for viewers | Medium |
 | 15 | One admin can disable a correlation rule. It is audited, but nothing alerts, and the dashboard has no view of rules | **Open** | Medium |
 | 16 | `not_visible_references` also fires on honest mistakes, such as stale links, at `high` severity. The browser tests triggered it | **Open.** Investigations state it cannot confirm a cross-tenant attempt | Medium |
 | 17 | Evidence and timelines verify each event per request, and neither has been load tested | **Open** | Low |
@@ -84,7 +84,7 @@ network access to the database at deployment.
 
 Store only a digest of each tool result and make retries return a status rather than content, or
 encrypt results with a retention limit. Apply the same to stored action parameters, and define a retention
-policy for all of this data. Limit parameter visibility to reviewers (risks 13, 14). Add an operator
+policy for all of this data (risk 13). Add an operator
 workflow to review and resolve executions stuck in `STARTED`.
 
 ### Step 7: Delivery checks (risks 8, 11, 12, 16, 17, 18)

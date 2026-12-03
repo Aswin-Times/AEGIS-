@@ -127,6 +127,12 @@ def test_approval_listing_shows_the_exact_action(tenant):
     assert item["agent_id"] == agent.id
     assert len(item["action_hash"]) == 64
 
+    detail_path = f"/approvals/{item['id']}"
+    assert tenant.get(detail_path, headers=tenant.reviewer).json()["params"] == params
+    viewer_page = tenant.get("/approvals", headers=tenant.viewer, status="PENDING").json()
+    assert viewer_page["items"] == [{**item, "params": None}]
+    assert tenant.get(detail_path, headers=tenant.viewer).json() == {**item, "params": None}
+
 
 def test_approval_status_filter_is_validated(tenant):
     assert tenant.get("/approvals", status="NOT_A_STATUS").status_code == 422

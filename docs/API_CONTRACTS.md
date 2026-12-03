@@ -164,8 +164,8 @@ a re-evaluation that is not a deny. Otherwise 409, and the action is not execute
 
 | Method, path | Role | Notes |
 |--------------|------|-------|
-| `GET /approvals` | Any | Filter `status`; includes the exact tool, resource, and params |
-| `GET /approvals/{id}` | Any | |
+| `GET /approvals` | Any | Filter `status`; returns `params: null` for viewers |
+| `GET /approvals/{id}` | Any | Returns `params: null` for viewers |
 | `POST /approvals/{id}/approve` | reviewer, admin | `comment` optional. 409 unless `PENDING` |
 | `POST /approvals/{id}/reject` | reviewer, admin | Same |
 
