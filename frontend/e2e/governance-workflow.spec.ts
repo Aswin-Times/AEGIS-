@@ -5,8 +5,7 @@ import { API, newGovernanceTenant, type Tenant } from "./helpers";
 // The governance workflow end to end (spec section 1, Success), in a synthetic tenant of its own so
 // the demo tenant is left as it was. Owners, purpose, assessment, submission, review, and the
 // decision are made in the browser; the gateway is called with the agent's real key; and the
-// history is read on the page. Registering the agent is API-only in the product. Adding evidence
-// and suspending go through the API because the dashboard has no control for them yet.
+// history is read on the page. Registering the agent and adding evidence go through the API.
 // People: admin submits, reviewer (granted governance_reviewer by admin) decides, admin2 and
 // reviewer2 own the asset and hold no grant, and viewer reads the history.
 
@@ -303,8 +302,20 @@ test("an agent goes from registration to an enforced, suspended, and traceable d
       expect([denied.outcome, denied.reason_code]).toEqual(["DENY", "GOVERNANCE_CONDITION_DENIED"]);
       expect(denied.execution).toBeNull();
 
-      // 11. A suspension by the reviewer, and the same agent is denied.
-      await post(`/governance/assets/${asset.id}/suspend`, { reason: "Synthetic suspension" }, "reviewer");
+      // 11. The granted reviewer can suspend the asset from the dashboard.
+      const assetPath = `/governance/assets/${asset.id}`;
+      await tenant.signIn(page, "reviewer2");
+      await page.goto(assetPath);
+      await expect(page.getByRole("heading", { name })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Suspend asset" })).toHaveCount(0);
+      await tenant.signIn(page, "reviewer");
+      await page.goto(assetPath);
+      await page.getByRole("button", { name: "Suspend asset" }).click();
+      const dialog = page.getByRole("dialog", { name: "Suspend this asset?" });
+      await dialog.getByLabel("Suspension reason").fill("Synthetic suspension");
+      await dialog.getByRole("button", { name: "Confirm suspension" }).click();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByRole("button", { name: "Suspend asset" })).toHaveCount(0);
       const blocked = await act("calculate", null, { operator: "add", a: 2, b: 3 });
       expect([blocked.outcome, blocked.reason_code]).toEqual(["DENY", "GOVERNANCE_BLOCKED"]);
       expect(blocked.execution).toBeNull();

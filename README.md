@@ -121,7 +121,7 @@ automated test attempts the failure against real PostgreSQL (or a real browser) 
 | Framework mappings | NIST AI RMF 1.0: 19 of 72 subcategories (partial). ISO/IEC 42001: not loaded, no controls | Yes, partial | "Implemented" needs verified linked evidence; identifiers checked against the source | No compliance or certification claim is made |
 | Gateway enforcement | The gateway applies governance in `observe` (default) or `enforce` mode, and can only tighten an outcome | Yes | Suspended, revoked, rejected, retired, expired, and unapproved assets; conditions; concurrent suspension | Not load tested |
 | Scheduled review worker | Moves due approvals to reassessment | Yes | Due, idempotent, concurrent, and failing passes | Never run for long periods |
-| Governance Center (dashboard) | Overview, inventory, asset, risk, approvals, policies, compliance, reviews, and enforcement-mode pages | Yes | Browser tests drive the workflow against the running stack | No controls yet for adding evidence, suspend, revoke, retire, or reassess (API-only) |
+| Governance Center (dashboard) | Overview, inventory, asset, risk, approvals, policies, compliance, reviews, and enforcement-mode pages | Yes | Browser tests drive the workflow against the running stack | Suspension is available in the dashboard. Adding evidence, revoking, retiring, and requesting reassessment use the API |
 
 The full workflow (register, assign owners, assess, submit, review, approve, gateway enforcement,
 suspension, expiry, history) is proven end to end through the API, and in a browser apart from the

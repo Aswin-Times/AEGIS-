@@ -33,12 +33,14 @@ import { AssetSummary, staleNote } from "./asset-summary";
 import { ProfileForm } from "./profile-form";
 import { ProfileSummary } from "./profile-summary";
 import { SubmitForm } from "./submit-form";
+import { SuspendControl } from "./suspend-control";
 
 export const metadata = { title: "AI asset | AEGIS" };
 
 // Statuses from which an administrator can submit (spec 7.1), and open review statuses.
 const SUBMITTABLE = ["ASSESSMENT_REQUIRED", "REASSESSMENT_REQUIRED"];
 const OPEN_REVIEW = ["OPEN", "INFO_REQUESTED"];
+const NON_SUSPENDABLE = ["REJECTED", "SUSPENDED", "RETIRED"];
 
 const LIBRARY_STATUS: Record<string, string> = {
   NOT_LOADED: "Not loaded",
@@ -110,14 +112,16 @@ async function load(id: string) {
       allPages<Page<GovernancePolicy>>("/governance/policies"),
       api<Page<RelatedIncident>>(`/incidents?asset_id=${assetPath}&limit=25`),
       api<CompliancePage<Framework>>("/governance/frameworks"),
-      // The owner pickers list real users, and only an administrator can edit the profile.
-      admin ? allPages<Page<Person>>("/governance/people") : Promise.resolve(null),
+      admin || me.role === "reviewer" ? allPages<Page<Person>>("/governance/people") : null,
       api<RiskResponse>(`/governance/assets/${assetPath}/risk`),
     ]);
   const linked = new Set(evidence.items.flatMap((item) => item.control_ids));
   const controls = linked.size > 0 ? await allPages<CompliancePage<Control>>("/governance/controls") : null;
-  return { admin, asset, history, evidence, reviews, policies, incidents, frameworks, people,
-    controls, linked, risk };
+  const canSuspend = (admin || people?.items.some(
+    (person) => person.id === me.id && person.reviewer_grant_id !== null,
+  )) && !NON_SUSPENDABLE.includes(asset.governance_status ?? "");
+  return { admin, asset, canSuspend, history, evidence, reviews, policies, incidents, frameworks,
+    people, controls, linked, risk };
 }
 
 export default async function AssetPage({ params }: { params: Promise<{ id: string }> }) {
@@ -130,7 +134,7 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
     if (error instanceof ApiError && error.status === 403) return <PermissionDenied />;
     throw error;
   }
-  const { admin, asset, history, evidence, reviews, policies, incidents, frameworks, people,
+  const { admin, asset, canSuspend, history, evidence, reviews, policies, incidents, frameworks, people,
     controls, linked, risk } = data;
 
   const review = reviews.items[0];
@@ -154,6 +158,7 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
         description={asset.intended_use}
       >
         {admin && <AssessForm assetId={asset.id} />}
+        {canSuspend && <SuspendControl assetId={asset.id} />}
       </PageHeader>
       <AssetSummary asset={asset} stale={staleNote(asset, risk, history.items)} />
 

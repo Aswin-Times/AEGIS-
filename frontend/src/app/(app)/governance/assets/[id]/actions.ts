@@ -187,3 +187,32 @@ export async function submitForReview(
   // The section then shows the open review in place of this form, so there is no message to keep.
   return {};
 }
+
+export async function suspendAsset(
+  _: ProfileFormState,
+  form: FormData,
+): Promise<ProfileFormState> {
+  const assetId = text(form, "asset_id");
+  if (!UUID.test(assetId)) return { error: "That asset was not found." };
+  const reason = text(form, "reason");
+  if (!reason || reason.length > TEXT_MAX) {
+    return {
+      error: "Some fields need attention.",
+      fieldErrors: { reason: `Give a reason of at most ${TEXT_MAX} characters.` },
+    };
+  }
+  try {
+    await api(`/governance/assets/${assetId}/suspend`, { method: "POST", body: { reason } });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 403) {
+      return { error: "Only an administrator or governance reviewer can suspend an asset." };
+    }
+    if (error instanceof ApiError && error.status < 500) return { error: error.message };
+    throw error;
+  }
+  revalidatePath(`/governance/assets/${assetId}`, "layout");
+  revalidatePath("/governance");
+  revalidatePath("/governance/assets");
+  revalidatePath("/governance/approvals");
+  return {};
+}
