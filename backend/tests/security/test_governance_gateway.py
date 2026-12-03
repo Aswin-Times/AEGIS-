@@ -21,7 +21,17 @@ from aegis.governance.conditions import Conditions
 from aegis.governance.engine.enforcement import ActionContext, GovernanceCheck, Verdict
 from aegis.policy.engine import ActionFacts, AttachmentFacts, ResourceFacts
 from aegis.security.principals import UserPrincipal
-from support import ASSETS, assess, error_code, reviewers, submitted
+from support import (
+    ASSETS,
+    PROFILE,
+    approve_review,
+    assess,
+    error_code,
+    reviewers,
+    save_profile,
+    submitted,
+    window,
+)
 
 PARAMS = {"operator": "add", "a": 1, "b": 2}
 ENFORCEMENT = "/governance/enforcement"
@@ -71,8 +81,10 @@ def events_of(tenant, event_type):
     return response.json()["items"]
 
 
-def approve_action(tenant, approval_id):
-    response = tenant.post(f"/approvals/{approval_id}/approve", {}, headers=tenant.reviewer)
+def approve_action(tenant, approval_id, headers=None):
+    response = tenant.post(
+        f"/approvals/{approval_id}/approve", {}, headers=headers or tenant.reviewer,
+    )
     assert response.status_code == 200, response.text
 
 
@@ -359,14 +371,34 @@ def test_condition_denied_tool_denies_in_both_modes(world, tenant, mode):
 
 def test_condition_held_tool_creates_action_approval(world, tenant, attacker_sql):
     tenant.allow_everything()
-    agent = tenant.governed_agent(tools=["calculate"], conditions={"held_tools": ["calculate"]})
+    agent = tenant.agent(tools=["calculate"])
+    owner = tenant.login_as("business-owner", "reviewer")
+    tenant.grant_governance("business-owner")
+    save_profile(tenant, agent.asset_id, {
+        **PROFILE, "business_owner_id": tenant.user_id("business-owner"),
+    })
+    assess(tenant, agent.asset_id)
+    holder = reviewers(tenant)
+    review = submitted(tenant, agent.asset_id)
+    conditional = approve_review(
+        tenant, review["id"], holder, conditions={"held_tools": ["calculate"]}, **window(),
+    )
+    assert conditional.status_code == 201, conditional.text
 
     # A person's condition applies in observe mode too.
     body = calc(agent)
     assert outcome(body) == ("REQUIRE_APPROVAL", "GOVERNANCE_CONDITION_HOLD")
     assert body["approval_status"] == "PENDING" and world.spy.calls == []
 
-    approve_action(tenant, body["approval_id"])
+    path = f"/approvals/{body['approval_id']}/approve"
+    for user, code in (
+        (tenant.reviewer, "GOVERNANCE_REVIEWER_REQUIRED"),
+        (tenant.admin, "SELF_APPROVAL_REFUSED"),
+        (owner, "SELF_APPROVAL_REFUSED"),
+    ):
+        denied = tenant.post(path, {}, headers=user)
+        assert (denied.status_code, error_code(denied)) == (403, code)
+    approve_action(tenant, body["approval_id"], holder)
     executed = agent.execute(body["request_id"])
     assert executed.status_code == 200, executed.text
     assert executed.json()["execution"]["status"] == "SUCCEEDED"
@@ -457,14 +489,15 @@ def test_approved_governance_does_not_loosen_runtime_policy(world, tenant):
 # Time of check
 
 
-def _held_and_approved(tenant):
+def _held_and_approved(tenant, governance_reviewer=False):
     """An approved asset whose action the runtime policy held and a person then approved."""
     tenant.hold_tool("calculate")
     agent = tenant.governed_agent(tools=["calculate"])
     tenant.set_enforcement("enforce")
     body = calc(agent)
     assert outcome(body) == ("REQUIRE_APPROVAL", "APPROVAL_REQUIRED_BY_RULE")
-    approve_action(tenant, body["approval_id"])
+    approver = reviewers(tenant) if governance_reviewer else tenant.reviewer
+    approve_action(tenant, body["approval_id"], approver)
     return agent, body
 
 
@@ -484,15 +517,24 @@ def test_suspend_after_action_approval_cancels_it(world, tenant, attacker_sql):
     assert [row["verdict"] for row in rows] == ["PASS", "DENY"]
 
 
-def test_hold_at_reevaluation_does_not_block_human_approved_action(world, tenant, attacker_sql):
-    agent, body = _held_and_approved(tenant)
+@pytest.mark.parametrize("governance_reviewer", [False, True])
+def test_hold_at_reevaluation_requires_governance_reviewer(
+    world, tenant, attacker_sql, governance_reviewer,
+):
+    agent, body = _held_and_approved(tenant, governance_reviewer)
     lifecycle(tenant, agent.asset_id, "reassess")
 
     response = agent.execute(body["request_id"])
 
-    assert response.status_code == 200, response.text
-    assert response.json()["execution"]["status"] == "SUCCEEDED"
-    assert world.spy.calls == ["calculate"]
+    if governance_reviewer:
+        assert response.status_code == 200, response.text
+        assert response.json()["execution"]["status"] == "SUCCEEDED"
+        assert world.spy.calls == ["calculate"]
+    else:
+        assert (response.status_code, error_code(response)) == (409, "APPROVAL_NOT_EXECUTABLE")
+        assert world.spy.calls == []
+        (cancelled,) = tenant.audit_events("approval.cancelled")
+        assert cancelled["payload"]["reason"] == "GOVERNANCE_REVIEWER_REQUIRED"
     rows = checks(attacker_sql, body["request_id"])
     assert [(row["verdict"], row["reason_code"]) for row in rows] == [
         ("PASS", None), ("HOLD", "GOVERNANCE_REASSESSMENT_REQUIRED")]

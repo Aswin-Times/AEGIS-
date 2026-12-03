@@ -13,6 +13,7 @@ from aegis.audit.chain import append_event
 from aegis.db.models import ActionRequest, Approval
 from aegis.db.session import Database
 from aegis.errors import Conflict, NotFound
+from aegis.governance.action_approvals import require_action_approver
 from aegis.security.principals import ADMIN, REVIEWER, UserPrincipal
 
 
@@ -105,6 +106,8 @@ def decide(
         now = clock()
         expired = now >= approval.expires_at
         status = "CANCELLED" if expired else target
+        if status == "APPROVED":
+            require_action_approver(session, user.id, approval.decision_id)
         approval.status = status
         approval.decided_by = user.id
         approval.decided_at = now

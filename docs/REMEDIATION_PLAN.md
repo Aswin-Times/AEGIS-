@@ -13,7 +13,7 @@ a real deployment.
 | 2 | Password guessing has no rate limit | **Open** for login attempts. Failure *recording* is now limited, which protects the audit chain only | High |
 | 3 | Arbitrary SQL under the runtime role can switch tenant | **Open.** A test records it | High |
 | 4 | Someone with full database control can rewrite the whole audit chain | **Open.** A test records it. Investigations now state the gap | High |
-| 5 | Any reviewer can approve any action, and one admin can activate a policy | **Partly addressed in Phase 3** for governance only: asset owners are user references, and governance approvals refuse the submitter and owners unless a policy permits it. Runtime action approvals and runtime policy activation are unchanged. That includes a governance hold (`GOVERNANCE_CONDITION_HOLD`, `GOVERNANCE_REASSESSMENT_REQUIRED`): it becomes a runtime approval that any admin or reviewer can release (`routes_runtime.py` uses `ReviewerDep`), so the asset's owner or the review's submitter can release it with no `governance_reviewer` grant and no self-approval refusal. This is by design (spec 11.2). Proposed fix: refuse a runtime approval of a `GOVERNANCE_*` hold by the asset's submitter or owners | Medium |
+| 5 | Separation of duties on approvals and runtime policy activation | **Partly addressed.** Governance reviews and the release of governance-held actions check reviewer independence. Ordinary runtime policy approvals and activation still use their existing roles. | Medium |
 | 6 | Tool results, including sensitive content, are retained in `executions.result` | **Open.** Events, timelines, and evidence never expose them | Medium |
 | 7 | A crash can leave an execution in `STARTED` | **Open.** Investigations now report it as "no recorded outcome" instead of guessing | Medium |
 | 8 | Docker Compose has never been run | **Open.** CI has now run and passed on GitHub. Still unrun after Phase 3 | Low |
@@ -100,7 +100,7 @@ evidence, so the emergency stop does not need the API (risk 20). Second, decide 
 owner whether `reassessment_interval_days` should refuse an approval whose dates exceed it, and
 make the other descriptive controls produce findings (risk 19). Third, compare decisions, votes, review
 status, verifications, and control assessments with their audit events on read, and use the hash
-anchors already written (risk 22). Fourth, close the governance-hold release gap in risk 5 and add the methodology guard (risk 32).
+anchors already written (risk 22). Fourth, add the methodology guard (risk 32).
 Then the Low items (21, 23 to 28, 31, 33 to 38).
 
 ## What the Phase 3 audit fixed (Task 21)

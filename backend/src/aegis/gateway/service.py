@@ -33,9 +33,10 @@ from aegis.db.models import (
     Tenant,
 )
 from aegis.db.session import Database
-from aegis.errors import AegisError, Conflict, NotFound, ServiceUnavailable
+from aegis.errors import AegisError, Conflict, Forbidden, NotFound, ServiceUnavailable
 from aegis.gateway.executor import ExecutionClaim, ToolExecutor
 from aegis.gateway.tools import ToolFailure, ToolRegistry
+from aegis.governance.action_approvals import require_action_approver
 from aegis.governance.engine.enforcement import combine
 from aegis.governance.gateway_check import (
     GatewayOutcome,
@@ -607,12 +608,18 @@ def _execute_approved(db, registry, agent, request_id, clock) -> ActionResult:
                 loaded = _load_policy(session, request.tenant_id)
                 policy = _safe_evaluate(facts, loaded.document)
                 evaluation, governance = _governed(session, request.agent_id, facts, policy, now)
+                if evaluation.outcome is Outcome.DENY:
+                    refused = evaluation.reason_code
+                else:
+                    try:
+                        require_action_approver(
+                            session, approval.decided_by, approval.decision_id, current=governance,
+                        )
+                    except Forbidden as error:
+                        refused = error.code
                 _record_decision(
                     session, request, facts, loaded, policy, evaluation, governance, now
                 )
-                # A hold does not block what a person already approved; a deny cancels it.
-                if evaluation.outcome is Outcome.DENY:
-                    refused = evaluation.reason_code
             if refused is not None:
                 _cancel(session, approval, refused, agent.id, now)
 

@@ -418,9 +418,10 @@ hold to a deny (row 7 covers `UNDER_REVIEW`). A tool denied by a condition canno
 during reassessment (row 6 precedes row 7). And a reassessment does not extend an expired approval
 (row 4 precedes both).
 
-A hold uses the existing action approval flow. At re-evaluation a hold does not block an action a
-person has already approved; a deny does, and cancels it. So suspending an asset cancels actions
-already approved, as disabling an agent does today.
+A hold uses the existing action approval flow. An applied governance hold requires a governance
+reviewer who is independent of the asset owners and the relevant governance review submitters.
+Before execution the gateway checks the approver's authority if either evaluation applied a
+governance hold. A deny or an ineligible approver cancels the approval.
 
 **Failures.** An exception in the check yields a deny in `enforce` with
 `GOVERNANCE_EVALUATION_ERROR`. In `observe` it is recorded and does not block, because `observe`

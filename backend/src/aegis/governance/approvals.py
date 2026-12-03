@@ -473,10 +473,10 @@ def _frozen_controls(review: GovernanceReview) -> dict[str, Any]:
     return json.loads(review.required_controls_canonical)
 
 
-def _owner_ids(session: Session, review: GovernanceReview) -> set[UUID]:
-    version = session.get(AssetProfileVersion, review.profile_version_id)
+def profile_owner_ids(session: Session, profile_version_id: UUID) -> set[UUID]:
+    version = session.get(AssetProfileVersion, profile_version_id)
     if version is None:
-        raise ProfileIntegrityError(f"profile version {review.profile_version_id} is missing")
+        raise ProfileIntegrityError(f"profile version {profile_version_id} is missing")
     profile = _verified_profile(version)
     return {owner for owner in (profile.business_owner_id, profile.technical_owner_id)
             if owner is not None}
@@ -494,7 +494,7 @@ def _require_authority(session: Session, user: UserPrincipal, review: Governance
     if user.id == review.submitted_by and controls.get("self_approval_permitted") is not True:
         raise Forbidden("You cannot decide a review you submitted unless a policy permits it.",
                         code="SELF_APPROVAL_REFUSED")
-    if (user.id in _owner_ids(session, review)
+    if (user.id in profile_owner_ids(session, review.profile_version_id)
             and controls.get("owner_approval_permitted") is not True):
         raise Forbidden("You cannot decide a review of an asset you own unless a policy "
                         "permits it.", code="SELF_APPROVAL_REFUSED")

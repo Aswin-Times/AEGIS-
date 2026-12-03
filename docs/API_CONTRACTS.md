@@ -166,8 +166,8 @@ a re-evaluation that is not a deny. Otherwise 409, and the action is not execute
 |--------------|------|-------|
 | `GET /approvals` | Any | Filter `status`; returns `params: null` for viewers |
 | `GET /approvals/{id}` | Any | Returns `params: null` for viewers |
-| `POST /approvals/{id}/approve` | reviewer, admin | `comment` optional. 409 unless `PENDING` |
-| `POST /approvals/{id}/reject` | reviewer, admin | Same |
+| `POST /approvals/{id}/approve` | reviewer, admin | `comment` optional. 409 unless `PENDING`. An applied governance hold also requires an active governance reviewer grant and excludes owners and review submitters. |
+| `POST /approvals/{id}/reject` | reviewer, admin | `comment` optional. 409 unless `PENDING` |
 
 ## Decisions (user)
 
