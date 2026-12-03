@@ -80,10 +80,10 @@ The design choices that matter most:
 
 ## Status
 
-AEGIS is built in phases. The foundation (Phases 1 and 2) is on `main`. Phase 3, the Governance
-Engine, is built on the `phase-3-governance` branch and has not been merged.
+AEGIS includes the policy gateway and incident investigation capabilities from Phases 1 and 2,
+and the Governance Engine from Phase 3.
 
-### Phases 1 and 2: on `main`
+### Phases 1 and 2
 
 | Capability | State |
 |------------|-------|
@@ -99,7 +99,7 @@ Engine, is built on the `phase-3-governance` branch and has not been merged.
 | Optional LLM hypotheses | Built, **never run against a real provider** |
 | Dashboard (real API data) | Built; registering assets is API-only |
 
-### Phase 3, the Governance Engine: built on `phase-3-governance`
+### Phase 3, the Governance Engine
 
 The design is in
 [docs/superpowers/specs/2026-11-03-governance-engine-design.md](docs/superpowers/specs/2026-11-03-governance-engine-design.md)
@@ -135,8 +135,8 @@ does not claim compliance with NIST AI RMF or ISO/IEC 42001.
 
 ### Not built anywhere yet
 
-OIDC single sign-on, login rate limiting, and external anchoring of the audit log (periodically
-publishing its hash chain outside the database). Known risks and the order to address them are in
+OIDC single sign-on and external anchoring of the audit log (periodically publishing its hash
+chain outside the database). Known risks and the order to address them are in
 [docs/REMEDIATION_PLAN.md](docs/REMEDIATION_PLAN.md).
 
 ## Scope and honest limits
@@ -153,7 +153,6 @@ publishing its hash chain outside the database). Known risks and the order to ad
 - **Governance starts in `observe`.** Until an admin switches a tenant to `enforce`, unapproved
   assets are recorded, not stopped; only decisions a person made (suspend, revoke, reject, retire,
   conditions) are enforced. Risk assessments trust the profile people enter, except tool access.
-- **Docker Compose has not been run**, because the machine this was developed on has no Docker.
 - **Not done:** an external penetration test, a load test, and a run against a real LLM provider.
 - **Do not treat this as production-ready.**
 
@@ -181,7 +180,7 @@ In a second terminal:
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
@@ -192,7 +191,7 @@ keeps serving and prints the error type; a failure of the very first seed stops 
 
 ### Docker Compose
 
-Not run yet: the development machine has no Docker. The file is provided as-is.
+CI builds the Compose stack, waits for the seeded API and dashboard, and checks their connectivity.
 
 ```bash
 docker compose -f infra/docker-compose.yml up --build

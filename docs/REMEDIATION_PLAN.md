@@ -16,7 +16,7 @@ a real deployment.
 | 5 | Separation of duties on approvals and runtime policy activation | **Partly addressed.** Governance reviews and the release of governance-held actions check reviewer independence. Ordinary runtime policy approvals and activation still use their existing roles. | Medium |
 | 6 | Tool results, including sensitive content, are retained in `executions.result` | **Open.** Events, timelines, and evidence never expose them | Medium |
 | 7 | A crash can leave an execution in `STARTED` | **Open.** Investigations now report it as "no recorded outcome" instead of guessing | Medium |
-| 8 | Docker Compose has never been run | **Open.** CI has now run and passed on GitHub. Still unrun after Phase 3 | Low |
+| 8 | Docker Compose lacked an automated startup check | **Closed.** CI builds the stack, checks the services, and verifies the web container can reach the API. | Low |
 | 9 | Correlation thresholds are public, so an attacker can stay just below them | **New, accepted for now** | Medium |
 | 10 | Anyone who knows a tenant ID can trigger authentication failure events and one incident | **New, limited.** At most one active incident per scope, and recording is limited per process | Medium |
 | 11 | The real LLM provider has never been called | **New.** Tested only against a mock transport | Low |
@@ -86,9 +86,9 @@ encrypt results with a retention limit. Apply the same to stored action paramete
 policy for all of this data (risk 13). Add an operator
 workflow to review and resolve executions stuck in `STARTED`.
 
-### Step 7: Delivery checks (risks 8, 11, 12, 16, 17, 18)
+### Step 7: Delivery checks (risks 11, 12, 16, 17, 18)
 
-Run Compose on a machine with Docker and add it to CI. Run the Claude provider once against the real API
+Run the Claude provider once against the real API
 with synthetic evidence. Add a nonce-based content security policy. Tune the `not_visible_references`
 severity using real data, load test investigations, and upgrade `pytest`.
 
