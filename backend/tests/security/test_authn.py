@@ -6,12 +6,48 @@ from uuid import uuid4
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from fastapi.testclient import TestClient
 
+from aegis.api.app import create_app
 from aegis.config import Settings
 from aegis.provisioning import create_user
+from aegis.security import authentication
 from aegis.security.agent_keys import format_key, parse_key
 from aegis.security.tokens import TokenService
 from support import PASSWORD, bearer
+
+
+@pytest.mark.parametrize("scope", ["account", "source"])
+def test_login_attempt_limit_is_shared_between_app_instances(world, monkeypatch, scope):
+    settings = world.app.state.container.settings.model_copy(update={
+        "login_account_per_minute": 1,
+        "login_source_per_minute": 1,
+    })
+    first_host = uuid4().hex
+    second_host = uuid4().hex if scope == "account" else first_host
+    body = {
+        "tenant_slug": f"throttle-{uuid4().hex[:12]}",
+        "email": "admin@example.test",
+        "password": "synthetic-password",
+    }
+    second_email = "ADMIN@example.test" if scope == "account" else "other@example.test"
+    checked = []
+
+    def verify_password(_stored, supplied):
+        checked.append(supplied)
+        return False
+
+    monkeypatch.setattr(authentication, "verify_password", verify_password)
+    with (
+        TestClient(create_app(settings), client=(first_host, 50000)) as first,
+        TestClient(create_app(settings), client=(second_host, 50001)) as second,
+    ):
+        assert first.post("/api/v1/auth/login", json=body).status_code == 401
+        refused = second.post("/api/v1/auth/login", json={**body, "email": second_email})
+        assert refused.status_code == 429
+        assert refused.json()["error"]["code"] == "LOGIN_THROTTLED"
+        assert refused.headers["Retry-After"] == "60"
+        assert checked == [body["password"]]
 
 
 def _user_routes():

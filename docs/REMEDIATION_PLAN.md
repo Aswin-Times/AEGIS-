@@ -10,7 +10,7 @@ a real deployment.
 | # | Risk | Status after Phase 2 | Severity |
 |---|------|----------------------|----------|
 | 1 | Sensitive text in a message to an approved destination is not blocked | **Open.** A test records it. Investigations now state the gap | High |
-| 2 | Password guessing has no rate limit | **Open** for login attempts. Failure *recording* is now limited, which protects the audit chain only | High |
+| 2 | Login attempts were unthrottled | **Closed.** Shared PostgreSQL limits reject requests before password verification. | High |
 | 3 | Arbitrary SQL under the runtime role can switch tenant | **Open.** A test records it | High |
 | 4 | Someone with full database control can rewrite the whole audit chain | **Open.** A test records it. Investigations now state the gap | High |
 | 5 | Separation of duties on approvals and runtime policy activation | **Partly addressed.** Governance reviews and the release of governance-held actions check reviewer independence. Ordinary runtime policy approvals and activation still use their existing roles. | Medium |
@@ -50,11 +50,10 @@ a real deployment.
 
 ## Proposed order of work
 
-### Step 1: Login and authentication throttling (risks 2, 10)
+### Step 1: Login and authentication throttling (risk 2)
 
-Add per-account and per-source limits in a shared store, since the current limiter is per process.
-Rejected attempts return 429 before password hashing runs. Add a test that a flood is throttled across
-two API processes.
+Shared per-account and per-source limits are in place. The separate event limiter still applies to
+unverified authentication audit events (risk 10).
 
 ### Step 2: Sensitive data flow control (risk 1)
 

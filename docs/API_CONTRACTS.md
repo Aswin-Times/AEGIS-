@@ -40,9 +40,15 @@ Collections accept `limit` (1 to 100, default 50) and `offset`, and return
 
 ## Auth
 
+Login admission shares counters across API workers through PostgreSQL. The defaults are 10 attempts
+per normalized email and organization and 120 attempts per API-observed source each minute.
+Configure them with `AEGIS_LOGIN_ACCOUNT_PER_MINUTE` and `AEGIS_LOGIN_SOURCE_PER_MINUTE`. When a
+reverse proxy or the dashboard submits logins from one address, that address shares the source
+budget. Configure trusted proxies at deployment and size the source limit for that traffic.
+
 | Method, path | Auth | Body | Result |
 |--------------|------|------|--------|
-| `POST /auth/login` | None | `tenant_slug`, `email`, `password` | `access_token`, `expires_in`. Any failure is the same 401 |
+| `POST /auth/login` | None | `tenant_slug`, `email`, `password` | `access_token`, `expires_in`. Invalid credentials return a generic 401. Throttling returns 429 `LOGIN_THROTTLED` with `Retry-After` |
 | `GET /auth/me` | User | | `id`, `tenant_id`, `email`, `role` |
 
 ## Assets (user)

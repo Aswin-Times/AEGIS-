@@ -17,6 +17,13 @@ class Unauthenticated(AegisError):
     message = "Authentication failed."
 
 
+class LoginThrottled(AegisError):
+    status_code = 429
+    code = "LOGIN_THROTTLED"
+    message = "Too many sign-in attempts. Try again in a minute."
+    retry_after = 60
+
+
 class Forbidden(AegisError):
     status_code = 403
     code = "FORBIDDEN"

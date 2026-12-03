@@ -24,7 +24,7 @@ from aegis.config import Settings
 from aegis.correlation.store import RuleIntegrityError
 from aegis.correlation.worker import CorrelationWorker
 from aegis.db.session import Database
-from aegis.errors import AegisError, Forbidden, NotFound, ServiceUnavailable
+from aegis.errors import AegisError, Forbidden, LoginThrottled, NotFound, ServiceUnavailable
 from aegis.events.limiter import FailureLimiter
 from aegis.gateway.tools import ToolRegistry, default_registry
 from aegis.governance.approvals import (
@@ -100,7 +100,10 @@ def _register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AegisError)
     def handle_aegis_error(request: Request, error: AegisError):
         _record_failed_access(request, error)
-        return _error_response(request, error.status_code, error.code, error.message)
+        response = _error_response(request, error.status_code, error.code, error.message)
+        if isinstance(error, LoginThrottled):
+            response.headers["Retry-After"] = str(error.retry_after)
+        return response
 
     @app.exception_handler(RequestValidationError)
     async def handle_validation(request: Request, error: RequestValidationError):

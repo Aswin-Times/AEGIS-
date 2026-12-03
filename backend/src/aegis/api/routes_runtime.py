@@ -3,7 +3,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from sqlalchemy import func, select
 
 from aegis.api.dependencies import (
@@ -51,6 +51,7 @@ from aegis.errors import NotFound
 from aegis.gateway import service as gateway
 from aegis.incidents.state import ACTIVE_STATUSES
 from aegis.security.authentication import login
+from aegis.security.login_throttling import admit_login
 
 router = APIRouter()
 
@@ -59,7 +60,15 @@ router = APIRouter()
 
 
 @router.post("/auth/login", response_model=TokenOut)
-def auth_login(body: LoginIn, container: ContainerDep):
+def auth_login(body: LoginIn, request: Request, container: ContainerDep):
+    admit_login(
+        container.db,
+        source=request.client.host if request.client is not None else "unknown",
+        tenant_slug=body.tenant_slug,
+        email=body.email,
+        source_limit=container.settings.login_source_per_minute,
+        account_limit=container.settings.login_account_per_minute,
+    )
     token = login(
         container.db,
         container.tokens,
