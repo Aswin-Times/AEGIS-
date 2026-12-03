@@ -32,7 +32,7 @@ treat this as production-ready.
 
 ## Run it locally
 
-You need Python 3.12 and Node 20 or later. Docker is not required: development uses an embedded
+You need Python 3.12 and Node.js 22 (22.13.0 or newer in the 22.x line). Docker is not required: development uses an embedded
 PostgreSQL 16 from the `pgserver` package.
 
 ```bash
