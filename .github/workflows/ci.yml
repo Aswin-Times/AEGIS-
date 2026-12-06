@@ -71,7 +71,7 @@ jobs:
         working-directory: frontend
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
-      - name: Run the governance workflow against the local stack
+      - name: Run the governance and incident workflows against the local stack
         env:
           AEGIS_E2E_CHANNEL: ""
         run: |
@@ -87,7 +87,7 @@ jobs:
               sleep 2
             done
           '
-          npm --prefix frontend run test:e2e -- governance-workflow.spec.ts
+          npm --prefix frontend run test:e2e -- governance-workflow.spec.ts incidents.spec.ts
       - name: Print stack logs on failure
         if: failure()
         run: |
