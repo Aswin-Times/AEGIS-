@@ -2,7 +2,6 @@ import { FlaskConical } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { ConfirmAction } from "@/components/confirm-action";
 import { Cell, EmptyState, PageHeader, Panel, StatusBadge, Table } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { formatTime, shortId } from "@/lib/format";
@@ -16,7 +15,7 @@ import type {
   SecurityEvent,
   TimelineItem,
 } from "@/lib/types";
-import { moveIncident } from "./actions";
+import { IncidentTransition } from "./incident-transition";
 import { InvestigationButton } from "./investigation-button";
 
 export const metadata = { title: "Incident | AEGIS" };
@@ -216,36 +215,12 @@ export default async function IncidentPage({ params }: { params: Promise<{ id: s
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
             {canReview && <InvestigationButton incidentId={incident.id} />}
             {controls.map((control) => (
-              <ConfirmAction
+              <IncidentTransition
                 key={control.verb}
-                trigger={control.label}
-                triggerLabel={control.label}
-                title={control.title}
-                confirmLabel={control.confirm}
-                danger={control.danger}
-                action={moveIncident}
-                fields={{
-                  incident_id: incident.id,
-                  verb: control.verb,
-                  expected_version: String(incident.version),
-                }}
-                extra={
-                  control.reason ? (
-                    <label className="mb-3 block text-sm">
-                      Reason
-                      <textarea
-                        name="reason"
-                        required
-                        maxLength={2000}
-                        rows={3}
-                        className="mt-1 w-full rounded border border-line bg-surface p-2"
-                      />
-                    </label>
-                  ) : null
-                }
-              >
-                {control.detail}
-              </ConfirmAction>
+                incidentId={incident.id}
+                version={incident.version}
+                control={control}
+              />
             ))}
           </div>
         )}

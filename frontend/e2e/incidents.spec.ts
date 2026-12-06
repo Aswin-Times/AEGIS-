@@ -83,6 +83,16 @@ test("the lifecycle is controlled, recorded, and refuses stale changes", async (
   await page.getByRole("button", { name: "Resolve" }).click();
   const resolve = page.getByRole("dialog", { name: "Resolve this incident?" });
   await resolve.getByLabel("Reason").fill("Synthetic: grants reviewed");
+  const investigated = await fetch(`${API}/incidents/${incident.id}/investigate`, {
+    method: "POST",
+    headers: agent.headers,
+    body: JSON.stringify({ expected_version: incident.version + 1 }),
+  });
+  expect(investigated.ok).toBe(true);
+  await resolve.getByRole("button", { name: "Resolve incident" }).click();
+  await expect(resolve.getByRole("alert")).toContainText("Someone else changed this incident");
+  await expect(resolve.getByLabel("Reason")).toHaveValue("Synthetic: grants reviewed");
+  await expect(page.getByTestId("incident-status")).toHaveText("Investigating");
   await resolve.getByRole("button", { name: "Resolve incident" }).click();
   await expect(page.getByTestId("incident-status")).toHaveText("Resolved");
   await expect(history).toContainText("Synthetic: grants reviewed");
