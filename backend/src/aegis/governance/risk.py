@@ -86,13 +86,13 @@ class MethodologyView:
 def _action_level(tool: ToolDefinition, classifications: list[str] | None) -> int:
     """Spec 6: compute 1; read 2, or 3 if any resource it can reach is sensitive; transmit 4.
 
-    `classifications` is None when nothing says what the tool can reach, which is treated as
-    sensitive. An action outside the catalog's three is treated as the highest level.
+    A missing resource kind or unknown reachable classifications are treated as sensitive.
+    An action outside the catalog's three is treated as the highest level.
     """
     if tool.action == "compute":
         return 1
     if tool.action == "read":
-        if classifications is None:
+        if tool.resource_kind is None or classifications is None:
             return 3
         return 3 if any(item not in _OPEN_CLASSIFICATIONS for item in classifications) else 2
     return MAX_LEVEL

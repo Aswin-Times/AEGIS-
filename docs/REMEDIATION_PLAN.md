@@ -45,7 +45,7 @@ a real deployment.
 | 34 | Reviewer assignment has no separation check: `assign_reviewer` (`approvals.py`) lets the submitter, if they hold the role, choose the assignee, and accepts the submitter or an owner as assignee; `request_information` is open to the submitter. Neither approves anything, since the decision itself refuses them | **Open.** Fix: refuse the submitter and owners as assigner and assignee unless a policy permits self-approval | Low |
 | 35 | No index on `audit_events (tenant_id, subject_type, subject_id)`, which the asset history join (`inventory.py`) and the evidence-event lookup (`evidence.py`) filter on. Alongside risk 26 | **Open.** Performance only. Fix: add the index in a migration | Low |
 | 36 | Three duplicated classification-rank tables (`policy/engine.py`, `governance/engine/enforcement.py`, `governance/gateway_check.py`) with no test that ties them together. Drift could only deny, because an unknown classification ranks above every limit | **Open.** Fix: one shared table, or a test that they agree | Low |
-| 37 | A read tool with no `resource_kind` scores tool level 2 rather than 3, against the rule that unknown is not low. No such tool exists in the catalog today | **Open.** Fix: score it 3 | Low |
+| 37 | A read tool without a resource kind was scored as ordinary access | **Closed.** Risk assessments score it as sensitive access (level 3), with a regression test for a granted tool. | Low |
 | 38 | The incident reason could be lost after a server refusal | **Closed.** Incident dialogs restore the submitted reason, and a browser test verifies recovery from a stale version. | Low |
 
 ## Proposed order of work

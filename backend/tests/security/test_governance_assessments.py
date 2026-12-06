@@ -12,6 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from aegis.canonical import sha256_hex
+from aegis.gateway.tools import NoParams, ToolDefinition, ToolRegistry
 from aegis.governance.methodology import BUILT_IN_METHODOLOGY
 from aegis.governance.risk import current_input_hash
 
@@ -232,6 +233,19 @@ def test_tool_access_comes_from_grants_not_declaration(tenant, tools, resources,
         assert body["input"]["tool_access_level"] == level
         assert body["input"]["tool_access_source"] == "grants"
         assert factor_level(body, "tool_access") == level
+
+
+def test_granted_read_tool_without_resource_kind_scores_as_sensitive(world, tenant, monkeypatch):
+    container = world.app.state.container
+    tool = ToolDefinition("synthetic_unscoped_read", "read", None, NoParams, lambda _: {})
+    monkeypatch.setattr(container, "tools", ToolRegistry([*container.tools.definitions(), tool]))
+
+    _, asset_id = agent_asset(tenant, tools=(tool.name,))
+    body = assessed(tenant, asset_id, LOW_PROFILE)
+
+    assert body["input"]["tool_access_source"] == "grants"
+    assert body["input"]["tool_access_level"] == 3
+    assert factor_level(body, "tool_access") == 3
 
 
 def test_tool_access_takes_the_highest_across_the_assets_agents(tenant):
