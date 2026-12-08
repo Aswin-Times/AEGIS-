@@ -423,12 +423,9 @@ reviewer who is independent of the asset owners and the relevant governance revi
 Before execution the gateway checks the approver's authority if either evaluation applied a
 governance hold. A deny or an ineligible approver cancels the approval.
 
-**Failures.** An exception in the check yields a deny in `enforce` with
-`GOVERNANCE_EVALUATION_ERROR`. In `observe` it is recorded and does not block, because `observe`
-exists to guarantee no new outage. In both modes, rows 1 and 2 are read from the state row alone
-when the check fails, so a retired or hard-blocked asset is still denied with `GOVERNANCE_RETIRED`
-or `GOVERNANCE_BLOCKED`, since a person's decision applies in both modes (changed in the Task 21
-audit). A database failure aborts the transaction and returns 503 in both
+**Failures.** Both modes still honor retirement and hard blocks. A conditional approval or a
+missing current decision row also causes a denial with `GOVERNANCE_EVALUATION_ERROR` when the check
+fails. For other assets, `enforce` denies and `observe` records the failure. A database failure aborts the transaction and returns 503 in both
 modes, as it does today.
 
 ### 11.3 Conditions

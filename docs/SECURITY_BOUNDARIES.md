@@ -104,7 +104,7 @@ lists them with their threats.
 | Execution claim conflict | 409, no execution |
 | Approval state check | 409, no execution |
 | Action hash mismatch | Approval cancelled, no execution |
-| Governance check raises | A retired or hard-blocked asset is denied in both modes with `GOVERNANCE_RETIRED` or `GOVERNANCE_BLOCKED`. Any other asset: `enforce` denies with `GOVERNANCE_EVALUATION_ERROR`; `observe` records that code and does not block |
+| Governance check raises | A retired or hard-blocked asset is denied in both modes with `GOVERNANCE_RETIRED` or `GOVERNANCE_BLOCKED`. The gateway also denies with `GOVERNANCE_EVALUATION_ERROR` in both modes when the current decision is conditional or its row is missing. For other assets, `enforce` denies and `observe` records the failure. |
 | Governance check hits a database error | Rollback, 503, no execution, in both modes |
 | Stored conditions fail their hash or no longer parse | Deny, `GOVERNANCE_INTEGRITY_FAILED`, in both modes |
 | Stored governance policy, methodology, profile, assessment, or review fails its integrity check | 503 with the matching `*_INTEGRITY_FAILED` code |
