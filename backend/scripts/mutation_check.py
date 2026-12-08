@@ -645,8 +645,8 @@ MUTATIONS = [
              '"REVOKE ALL ON FUNCTION aegis_tenants_with_due_governance_reviews(timestamptz) '
              'FROM PUBLIC",', '"SELECT 1",', REVIEW_TESTS),
     Mutation("Governance: check failure lets a blocked asset through in observe", GATEWAY_CHECK,
-             "return _person_block(state) or (evaluation_error(mode), None)",
-             "return evaluation_error(mode), None", AUDIT_TESTS),
+             "if (blocked := _person_block(state)) is not None:\n            return blocked",
+             "if False:\n            return None", AUDIT_TESTS),
     Mutation("Database errors log their bound parameters", "src/aegis/db/session.py",
              "hide_parameters=True,", "hide_parameters=False,", AUDIT_TESTS),
     Mutation("Provisioning errors carry their bound parameters", "src/aegis/provisioning.py",

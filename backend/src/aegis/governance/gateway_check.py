@@ -196,7 +196,18 @@ def _checked(session: Session, mode: str, state: AssetGovernanceState | None,
         raise
     except Exception:
         logger.exception("governance check failed")
-        return _person_block(state) or (evaluation_error(mode), None)
+        if (blocked := _person_block(state)) is not None:
+            return blocked
+        if mode == DEFAULT_MODE and state is not None:
+            decision_id = state.current_decision_id
+            if decision_id is not None:
+                decision = session.get(GovernanceDecision, decision_id)
+                # Reassessment can retain the conditional decision after the status changes.
+                if decision is None or decision.kind == "APPROVE_CONDITIONAL":
+                    return GovernanceCheck(Verdict.DENY, EVALUATION_ERROR), decision_id
+            if state.status == GovernanceStatus.CONDITIONALLY_APPROVED:
+                return GovernanceCheck(Verdict.DENY, EVALUATION_ERROR), decision_id
+        return evaluation_error(mode), None
 
 
 def check_state(session: Session, state: AssetGovernanceState | None, mode: str,

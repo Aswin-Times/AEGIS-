@@ -705,6 +705,25 @@ def test_check_failure_does_not_block_in_observe(world, tenant, attacker_sql, mo
         "RECORDED_DENY", "GOVERNANCE_EVALUATION_ERROR")
 
 
+@pytest.mark.parametrize("reassessing", [False, True])
+def test_check_failure_preserves_conditional_approval_in_observe(
+    world, tenant, attacker_sql, monkeypatch, reassessing,
+):
+    tenant.allow_everything()
+    agent = tenant.governed_agent(tools=["calculate"], conditions={"held_tools": ["calculate"]})
+    if reassessing:
+        lifecycle(tenant, agent.asset_id, "reassess")
+    monkeypatch.setattr(gateway_check, "check", _broken_check)
+
+    body = calc(agent)
+
+    assert outcome(body) == ("DENY", "GOVERNANCE_EVALUATION_ERROR")
+    assert world.spy.calls == []
+    (row,) = checks(attacker_sql, body["request_id"])
+    assert (row["verdict"], row["mode"]) == ("DENY", "observe")
+    assert row["governance_decision_id"] is not None
+
+
 def test_check_failure_at_reevaluation_cancels_in_enforce(world, tenant, monkeypatch):
     agent, body = _held_and_approved(tenant)
     monkeypatch.setattr(gateway_check, "check", _broken_check)
