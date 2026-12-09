@@ -394,4 +394,6 @@ def test_engine_module_imports_nothing_that_can_do_io():
             imported.update(alias.name for alias in node.names)
         elif isinstance(node, ast.ImportFrom):
             imported.add(node.module)
-    assert imported <= {"dataclasses", "enum", "aegis.policy.schema"}
+    # aegis.classifications is one dict of plain integers and does no I/O.
+    assert imported <= {
+        "dataclasses", "enum", "aegis.policy.schema", "aegis.classifications"}

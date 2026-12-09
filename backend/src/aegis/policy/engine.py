@@ -7,6 +7,7 @@ override them, so a permissive policy can only narrow what grants already permit
 from dataclasses import dataclass
 from enum import StrEnum
 
+from aegis.classifications import CLASSIFICATION_RANK
 from aegis.policy.schema import PolicyDocument, Rule, RuleMatch
 
 
@@ -58,7 +59,6 @@ class Evaluation:
     matched_rule_id: str | None = None
 
 
-_CLASSIFICATION_RANK = {"public": 0, "internal": 1, "sensitive": 2}
 _EFFECT_PRECEDENCE = (
     ("deny", Outcome.DENY),
     ("require_approval", Outcome.REQUIRE_APPROVAL),
@@ -95,8 +95,8 @@ def _hard_check_failure(facts: ActionFacts) -> str | None:
         clearance = facts.resource.clearance if facts.resource is not None else None
         if (
             clearance is None
-            or _CLASSIFICATION_RANK[clearance]
-            < _CLASSIFICATION_RANK[facts.attachment.classification]
+            or CLASSIFICATION_RANK[clearance]
+            < CLASSIFICATION_RANK[facts.attachment.classification]
         ):
             return "DESTINATION_CLEARANCE_INSUFFICIENT"
     return None
