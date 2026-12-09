@@ -18,6 +18,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from aegis.canonical import sha256_hex
+from aegis.classifications import CLASSIFICATION_RANK
 from aegis.db.models import (
     Agent,
     AssetGovernanceState,
@@ -44,7 +45,6 @@ EVALUATION_ERROR = "GOVERNANCE_EVALUATION_ERROR"
 # A resource the gateway could not read. It is not "no resource": the engine ranks a value it does
 # not know above every classification limit.
 UNKNOWN_CLASSIFICATION = "unknown"
-_CLASSIFICATION_RANK = {"public": 0, "internal": 1, "sensitive": 2}
 # Only a blocking decision leads to these, and it always sets the hard block. Reading the status
 # too means a row that says SUSPENDED or REJECTED without its block still denies (spec 11.2).
 _BLOCKING_STATUSES = frozenset({GovernanceStatus.SUSPENDED.value, GovernanceStatus.REJECTED.value})
@@ -99,7 +99,7 @@ def action_context(facts: ActionFacts) -> ActionContext:
     if facts.attachment is not None:
         seen.append(facts.attachment.classification or UNKNOWN_CLASSIFICATION)
     classification = max(
-        seen, key=lambda value: _CLASSIFICATION_RANK.get(value, len(_CLASSIFICATION_RANK)),
+        seen, key=lambda value: CLASSIFICATION_RANK.get(value, len(CLASSIFICATION_RANK)),
         default=None,
     )
     # An unknown tool has no action. The policy denies it before this verdict can matter.

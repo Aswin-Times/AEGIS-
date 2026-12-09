@@ -8,6 +8,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Literal
 
+from aegis.classifications import CLASSIFICATION_RANK
 from aegis.governance.conditions import Conditions
 from aegis.policy.engine import Evaluation, Outcome
 
@@ -53,7 +54,6 @@ class GovernanceCheck:
             raise ValueError("A verdict other than PASS needs a reason code, and PASS has none.")
 
 
-_CLASSIFICATION_RANK = {"public": 0, "internal": 1, "sensitive": 2}
 _REASSESSING = frozenset({"REASSESSMENT_REQUIRED", "UNDER_REVIEW"})
 _APPROVED = frozenset({"APPROVED", "CONDITIONALLY_APPROVED"})
 
@@ -77,8 +77,8 @@ def _condition_denies(conditions: Conditions, action: ActionContext) -> bool:
     if limit is None or action.resource_classification is None:
         return False
     # A classification this table does not know is treated as above any limit.
-    rank = _CLASSIFICATION_RANK.get(action.resource_classification)
-    return rank is None or rank > _CLASSIFICATION_RANK[limit]
+    rank = CLASSIFICATION_RANK.get(action.resource_classification)
+    return rank is None or rank > CLASSIFICATION_RANK[limit]
 
 
 def _condition_holds(conditions: Conditions, action: ActionContext) -> bool:

@@ -558,7 +558,7 @@ MUTATIONS = [
         return _deny("GOVERNANCE_INTEGRITY_FAILED")
 """, ENFORCEMENT_TESTS),
     Mutation("Classification limit not enforced", ENFORCEMENT,
-             "return rank is None or rank > _CLASSIFICATION_RANK[limit]", "return False",
+             "return rank is None or rank > CLASSIFICATION_RANK[limit]", "return False",
              ENFORCEMENT_TESTS),
     Mutation("Combine drops the deny branch", ENFORCEMENT,
              "if result.verdict is Verdict.DENY:", "if False:", ENFORCEMENT_TESTS),
